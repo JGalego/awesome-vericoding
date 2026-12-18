@@ -27,10 +27,28 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Open an issue for broken links
+      - name: Find the open report
+        id: existing
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          n=$(gh issue list --label broken-links --state open --json number --jq '.[0].number // empty')
+          echo "number=$n" >> "$GITHUB_OUTPUT"
+
+      - name: Open or update the issue for broken links
         if: github.event_name != 'pull_request' && steps.lychee.outputs.exit_code != 0
         uses: peter-evans/create-issue-from-file@v6
         with:
           title: Broken links report
           content-filepath: ./lychee/out.md
           labels: broken-links
+          issue-number: ${{ steps.existing.outputs.number }} # empty means create
+
+      - name: Close the report once links pass
+        if: github.event_name != 'pull_request' && steps.lychee.outputs.exit_code == 0 && steps.existing.outputs.number != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ steps.existing.outputs.number }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: gh issue close "$NUMBER" --reason completed --comment "All links passed in $RUN_URL, closing."

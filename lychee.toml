@@ -15,4 +15,6 @@ exclude = [
   '^https://flint\.cs\.yale\.edu/certikos/', # serves a certificate that does not chain to a trusted root; the page itself loads
   '^https://doi\.org/10\.1145/', # ACM Digital Library
   '^https://doi\.org/10\.1561/', # Foundations and Trends
+  '^https://www\.youtube\.com/channel/UCP2eLEql4tROYmIYm5mA27A', # rejects CI clients with an HTTP/2 error; the channel loads
+  '^https://sv-comp\.sosy-lab\.org/$', # intermittently times out from CI; the site loads
 ]
