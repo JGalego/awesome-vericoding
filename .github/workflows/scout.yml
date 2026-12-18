@@ -3,7 +3,10 @@ name: Scout
 # Weekly search for new references. scripts/scout.py gathers candidates from
 # arXiv, GitHub, and the blogs in the list, drops anything already listed or
 # reported, and has a Gemini model screen out filler, marketing, and
-# out-of-scope items. The result opens one issue for a maintainer to triage.
+# out-of-scope items. Papers are checked against the Quality Bar in
+# contributing.md (a venue or 25 citations): those that fail go in a collapsed
+# watchlist and are rechecked every week. The result opens one issue for a
+# maintainer to triage, and scout issues older than two weeks are closed.
 # Nothing is added to the list automatically.
 #
 # One-time setup: create a `scout` label and add a SCOUT_API_KEY secret (a
@@ -59,13 +62,25 @@ jobs:
             --days "${{ inputs.days || '10' }}" ${{ inputs.no_model && '--no-model' || '' }}
 
       - name: Open an issue if there is anything to review
-        if: steps.scout.outputs.candidates != '0'
+        if: steps.scout.outputs.open == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TITLE: ${{ steps.scout.outputs.title }}
+        run: gh issue create --label scout --title "$TITLE" --body-file scout-report.md
+
+      # Each report is a snapshot. Scout never reports a link twice, and watched
+      # preprints are rechecked from the markers in closed issues too, so closing
+      # loses nothing.
+      - name: Close stale scout issues
+        if: always()
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh issue create --label scout \
-            --title "Scout: ${{ steps.scout.outputs.candidates }} candidates ($(date +%Y-%m-%d))" \
-            --body-file scout-report.md
+          cutoff=$(date -u -d '14 days ago' +%F)
+          for n in $(gh issue list --label scout --state open --search "created:<$cutoff" --json number --jq '.[].number'); do
+            gh issue close "$n" --reason "not planned" \
+              --comment "Closing this batch after two weeks. Anything not drafted stays out of the list, and preprints on its watchlist are rechecked every week and reported again once they qualify."
+          done
 
       - name: Summarize the run
         if: always()

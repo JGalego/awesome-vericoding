@@ -33,6 +33,8 @@ CANDIDATE = re.compile(r"^\s*[-*] \[[^\]]*\]\((https?://[^)\s]+)\)", re.M)
 
 
 def candidate_urls(issue_body: str) -> list[str]:
+    """Candidate links outside any <details> block, so the watchlist is not drafted."""
+    issue_body = re.sub(r"<details>.*?</details>", "", issue_body, flags=re.S)
     seen: set[str] = set()
     out = []
     for url in CANDIDATE.findall(issue_body):

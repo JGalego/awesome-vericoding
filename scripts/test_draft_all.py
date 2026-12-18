@@ -27,6 +27,11 @@ class CandidateTests(unittest.TestCase):
             ["https://arxiv.org/abs/2611.00001", "https://github.com/org/repo", "https://example.org/post"],
         )
 
+    def test_watchlist_is_skipped(self):
+        body = BODY + "\n<details>\n<summary>Watchlist: 1</summary>\n\n- [Young](https://arxiv.org/abs/2612.00009) - arXiv.\n\n</details>\n"
+        self.assertNotIn("https://arxiv.org/abs/2612.00009", a.candidate_urls(body))
+        self.assertEqual(len(a.candidate_urls(body)), 3)
+
     def test_read_output(self):
         import tempfile
         with tempfile.NamedTemporaryFile("w", suffix=".out", delete=False) as f:

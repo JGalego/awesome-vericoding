@@ -15,6 +15,13 @@ The script always exits 0 when it could run. When $GITHUB_OUTPUT is set it
 writes `candidates` there so a workflow can decide whether to open an issue.
 If the model is unavailable the report lists the candidates unfiltered and says
 so.
+
+Papers are also checked against the Paper row of the Quality Bar in
+contributing.md: a recognized venue or at least 25 citations. Venue comes from
+arXiv's journal reference and comment fields and from OpenAlex; citations come
+from OpenAlex. Preprints that do not meet the bar go in a collapsed Watchlist
+section with a hidden marker. Every later run rechecks the marked preprints and
+reports any that now qualify under "Now eligible".
 """
 
 from __future__ import annotations
@@ -109,6 +116,11 @@ class Candidate:
     source: str
     verdict: Optional[bool] = None
     reason: str = ""
+    comment: str = ""  # arXiv's author comment, where "Accepted at ..." usually appears
+    journal_ref: str = ""
+    venue: str = ""
+    citations: Optional[int] = None
+    tier: str = ""  # "eligible" or "watch" for papers once checked against the bar
 
 
 # --------------------------------------------------------------------------
@@ -188,6 +200,7 @@ def github_get(path: str, token: str) -> Optional[object]:
 
 
 ATOM = "{http://www.w3.org/2005/Atom}"
+ARXIV_NS = "{http://arxiv.org/schemas/atom}"
 
 
 def parse_arxiv(xml_text: str) -> list[Candidate]:
@@ -210,6 +223,8 @@ def parse_arxiv(xml_text: str) -> list[Candidate]:
                 summary=" ".join((entry.findtext(f"{ATOM}summary") or "").split()),
                 date=(entry.findtext(f"{ATOM}published") or "")[:10],
                 source="arXiv",
+                comment=" ".join((entry.findtext(f"{ARXIV_NS}comment") or "").split()),
+                journal_ref=" ".join((entry.findtext(f"{ARXIV_NS}journal_ref") or "").split()),
             )
         )
     return out
@@ -320,18 +335,106 @@ def from_feeds(days: int) -> list[Candidate]:
     return out
 
 
-def previously_reported(repo: str, token: str) -> set[str]:
-    """Keys of every URL in issues and pull requests that carry the scout label."""
-    keys: set[str] = set()
+def scout_texts(repo: str, token: str) -> list[str]:
+    """The title and body of every issue and pull request that carries the scout label."""
+    texts: list[str] = []
     for page in range(1, 6):
         data = github_get(f"/repos/{repo}/issues?labels={SCOUT_LABEL}&state=all&per_page=100&page={page}", token)
         if not data:
             break
-        for issue in data:
-            keys |= known_keys(issue.get("title") or "", issue.get("body") or "")
+        texts += [f"{issue.get('title') or ''}\n{issue.get('body') or ''}" for issue in data]
         if len(data) < 100:
             break
-    return keys
+    return texts
+
+
+# --------------------------------------------------------------------------
+# Bar check: the Paper row of the Quality Bar in contributing.md
+
+CITATION_BAR = 25
+MAX_WATCH_MONTHS = 18  # stop rechecking a preprint this long after it appeared
+ACCEPTED = re.compile(
+    r"\b(accepted (?:at|to|by|for|in)|to appear (?:in|at)|published (?:in|at)|appears in|in proceedings of|camera[- ]ready)\b",
+    re.I,
+)
+WATCH_MARK = re.compile(r"<!--\s*watch\s+(arxiv:\d{4}\.\d{4,5})\s*-->")
+DONE_MARK = re.compile(r"<!--\s*eligible\s+(arxiv:\d{4}\.\d{4,5})\s*-->")
+
+
+def venue_from_arxiv(journal_ref: str, comment: str) -> str:
+    """A venue named by the authors on arXiv, or an empty string."""
+    if journal_ref.strip():
+        return journal_ref.strip()[:100]
+    match = ACCEPTED.search(comment)
+    if match:
+        return re.split(r"\.\s|;|\n", " ".join(comment[match.start():].split()))[0].rstrip(" .,")[:100]
+    return ""
+
+
+def openalex_lookup(arxiv_id: str) -> tuple[Optional[int], str]:
+    """Citation count and published venue for an arXiv paper, from OpenAlex (free, no key)."""
+    key = arxiv_id.removeprefix("arxiv:")
+    body = fetch(f"https://api.openalex.org/works/doi:10.48550/arXiv.{key}?select=cited_by_count,locations")
+    if not body:
+        return None, ""
+    try:
+        data = json.loads(body)
+    except json.JSONDecodeError:
+        return None, ""
+    venue = ""
+    for location in data.get("locations") or []:
+        source = location.get("source") or {}
+        if location.get("is_published") and source.get("type") in ("journal", "conference"):
+            venue = source.get("display_name") or ""
+            break
+    return data.get("cited_by_count"), venue
+
+
+def assess(cand: Candidate, lookup: Callable[[str], tuple[Optional[int], str]] = openalex_lookup) -> None:
+    """Fill in venue, citations, and tier. Eligible means a venue or enough citations."""
+    cand.citations, found = lookup(cand.id)
+    cand.venue = venue_from_arxiv(cand.journal_ref, cand.comment) or found
+    cand.tier = "eligible" if cand.venue or (cand.citations or 0) >= CITATION_BAR else "watch"
+
+
+def age_months(key: str, now: Optional[datetime] = None) -> int:
+    """Months since the arXiv month encoded in an id such as arxiv:2611.21084."""
+    match = re.match(r"arxiv:(\d{2})(\d{2})\.", key)
+    if not match:
+        return 0
+    now = now or datetime.now(timezone.utc)
+    return (now.year - (2000 + int(match.group(1)))) * 12 + now.month - int(match.group(2))
+
+
+def watch_ids(texts: Iterable[str], listed: set[str], now: Optional[datetime] = None) -> list[str]:
+    """Preprints marked as watched in earlier scout issues that are not yet listed or promoted."""
+    watched: set[str] = set()
+    done: set[str] = set()
+    for text in texts:
+        watched |= set(WATCH_MARK.findall(text))
+        done |= set(DONE_MARK.findall(text))
+    return sorted(k for k in watched - done - listed if age_months(k, now) <= MAX_WATCH_MONTHS)
+
+
+def recheck(ids: list[str], sleep: Callable[[float], None] = time.sleep,
+            lookup: Callable[[str], tuple[Optional[int], str]] = openalex_lookup) -> list[Candidate]:
+    """Look up watched preprints again and return those that now meet the bar."""
+    promoted = []
+    for i in range(0, len(ids), 25):
+        if i:
+            sleep(3)  # arXiv asks for one request every three seconds
+        chunk = ids[i : i + 25]
+        params = urllib.parse.urlencode(
+            {"id_list": ",".join(k.removeprefix("arxiv:") for k in chunk), "max_results": len(chunk)}
+        )
+        body = fetch(f"https://export.arxiv.org/api/query?{params}")
+        if not body:
+            continue
+        for cand in parse_arxiv(body.decode("utf-8", "replace")):
+            assess(cand, lookup)
+            if cand.tier == "eligible":
+                promoted.append(cand)
+    return promoted
 
 
 # --------------------------------------------------------------------------
@@ -431,8 +534,23 @@ def filter_with_model(cands: list[Candidate], token: str, model: str, batch_size
 # Report
 
 
-def render(cands: list[Candidate], filtered: bool, dropped: int, days: int, model: str) -> str:
+def note_for(cand: Candidate) -> str:
+    bits = []
+    if cand.kind == "paper" and cand.tier == "eligible":
+        if cand.venue:
+            bits.append(f"Venue: {cand.venue}.")
+        elif cand.citations:
+            bits.append(f"{cand.citations} citations.")
+    if cand.verdict and cand.reason:
+        bits.append(f"Filter: {cand.reason}")
+    return (" " + " ".join(bits)) if bits else ""
+
+
+def render(cands: list[Candidate], filtered: bool, dropped: int, days: int, model: str,
+           promoted: Optional[list[Candidate]] = None) -> str:
     keep = [c for c in cands if c.verdict is not False]
+    watch = sorted((c for c in keep if c.kind == "paper" and c.tier == "watch"), key=lambda c: c.date, reverse=True)
+    keep = [c for c in keep if c not in watch]
     lines = [
         f"Candidates from the last {days} days that are not already in the list, "
         f"reported by an earlier scout issue, or dropped by the filter.",
@@ -451,16 +569,50 @@ def render(cands: list[Candidate], filtered: bool, dropped: int, days: int, mode
         "`contributing.md` before proposing an entry. One resource per pull request.",
         "",
     ]
+    if promoted:
+        lines += [
+            "### Now eligible",
+            "",
+            "Preprints from earlier scout issues that have since met the paper bar.",
+            "",
+        ]
+        for cand in sorted(promoted, key=lambda c: c.date, reverse=True):
+            detail = f"venue: {cand.venue}" if cand.venue else f"{cand.citations} citations"
+            lines.append(f"- [{cand.title}]({cand.url}) - {cand.source}, {cand.date}. Now eligible, {detail}. "
+                         f"<!-- eligible {cand.id} -->")
+        lines.append("")
     for kind, heading in (("paper", "Papers"), ("repo", "Repositories"), ("post", "Posts")):
         group = sorted((c for c in keep if c.kind == kind), key=lambda c: c.date, reverse=True)
         if not group:
             continue
         lines += [f"### {heading}", ""]
         for cand in group:
-            note = f" Filter: {cand.reason}" if cand.verdict and cand.reason else ""
-            lines.append(f"- [{cand.title}]({cand.url}) - {cand.source}, {cand.date}.{note}")
+            lines.append(f"- [{cand.title}]({cand.url}) - {cand.source}, {cand.date}.{note_for(cand)}")
         lines.append("")
+    if watch:
+        lines += [
+            "<details>",
+            f"<summary>Watchlist: {len(watch)} preprints below the bar</summary>",
+            "",
+            f"In scope according to the filter, but with no venue and under {CITATION_BAR} citations. "
+            "contributing.md asks for a clear reason to list preprints this young. Scout rechecks these "
+            "every week and reports them again under \"Now eligible\" once one qualifies. `/draft all` skips them.",
+            "",
+        ]
+        for cand in watch:
+            note = f" Filter: {cand.reason}" if cand.verdict and cand.reason else ""
+            lines.append(f"- [{cand.title}]({cand.url}) - {cand.source}, {cand.date}.{note} <!-- watch {cand.id} -->")
+        lines += ["", "</details>", ""]
     return "\n".join(lines).rstrip() + "\n"
+
+
+def issue_title(candidates: int, watchlist: int, today: str) -> str:
+    parts = []
+    if candidates or not watchlist:
+        parts.append(f"{candidates} candidates")
+    if watchlist:
+        parts.append(f"{watchlist} on the watchlist")
+    return f"Scout: {', '.join(parts)} ({today})"
 
 
 def gather(days: int, token: str, known: set[str]) -> list[Candidate]:
@@ -497,9 +649,9 @@ def main(argv: Optional[Iterable[str]] = None) -> int:
         readme = f.read()
     with open(args.contributing, encoding="utf-8") as f:
         contributing = f.read()
-    known = known_keys(readme, contributing)
-    if repo:
-        known |= previously_reported(repo, token)
+    listed = known_keys(readme, contributing)
+    texts = scout_texts(repo, token) if repo else []
+    known = listed | known_keys(*texts)
 
     cands = gather(args.days, token, known)
     cands.sort(key=lambda c: c.date, reverse=True)
@@ -515,15 +667,27 @@ def main(argv: Optional[Iterable[str]] = None) -> int:
     dropped = sum(1 for c in cands if c.verdict is False)
     kept = [c for c in cands if c.verdict is not False]
 
-    report = render(cands, filtered, dropped, args.days, args.model)
+    for cand in kept:
+        if cand.kind == "paper":
+            assess(cand)
+            time.sleep(0.2)
+    promoted = recheck(watch_ids(texts, listed))
+    watch = [c for c in kept if c.kind == "paper" and c.tier == "watch"]
+    candidates = len(kept) - len(watch) + len(promoted)
+
+    report = render(cands, filtered, dropped, args.days, args.model, promoted)
     with open(args.out, "w", encoding="utf-8") as f:
         f.write(report)
-    print(f"{len(kept)} candidates kept, {dropped} dropped, {len(cands)} considered")
+    print(f"{candidates} candidates, {len(watch)} on the watchlist, {len(promoted)} newly eligible, "
+          f"{dropped} dropped, {len(cands)} considered")
 
     out = os.environ.get("GITHUB_OUTPUT")
     if out:
+        today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
         with open(out, "a", encoding="utf-8") as f:
-            f.write(f"candidates={len(kept)}\n")
+            f.write(f"candidates={candidates}\nwatchlist={len(watch)}\n")
+            f.write(f"open={'true' if candidates or watch else 'false'}\n")
+            f.write(f"title={issue_title(candidates, len(watch), today)}\n")
     return 0
 
 

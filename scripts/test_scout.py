@@ -2,12 +2,30 @@
 
 import unittest
 
-from scout import Candidate, known_keys, normalize, parse_arxiv, parse_feed, parse_verdicts, render
+from datetime import datetime, timezone
+
+from scout import (
+    Candidate,
+    age_months,
+    assess,
+    issue_title,
+    known_keys,
+    normalize,
+    parse_arxiv,
+    parse_feed,
+    parse_verdicts,
+    recheck,
+    render,
+    venue_from_arxiv,
+    watch_ids,
+)
 
 ARXIV = """<?xml version="1.0"?>
-<feed xmlns="http://www.w3.org/2005/Atom">
+<feed xmlns="http://www.w3.org/2005/Atom" xmlns:arxiv="http://arxiv.org/schemas/atom">
   <entry>
     <id>http://arxiv.org/abs/2610.01234v2</id>
+    <arxiv:comment>Accepted at CPP 2027. 12 pages</arxiv:comment>
+    <arxiv:journal_ref>Proc. ACM 1 (2026)</arxiv:journal_ref>
     <published>2026-10-20T10:00:00Z</published>
     <title>A  Verified
       Thing</title>
@@ -59,6 +77,8 @@ class ParseTests(unittest.TestCase):
         self.assertEqual(cands[0].summary, "We write proofs.")
         self.assertEqual(cands[0].url, "https://arxiv.org/abs/2610.01234")
         self.assertEqual(cands[0].date, "2026-10-20")
+        self.assertEqual(cands[0].comment, "Accepted at CPP 2027. 12 pages")
+        self.assertEqual(cands[0].journal_ref, "Proc. ACM 1 (2026)")
 
     def test_rss_and_atom(self):
         rss = parse_feed(RSS, "Blog")[0]
@@ -98,6 +118,86 @@ class RenderTests(unittest.TestCase):
         cands = [Candidate("p", "Paper", "https://arxiv.org/abs/1", "paper", "s", "2026-11-01", "arXiv")]
         self.assertIn("unfiltered", render(cands, False, 0, 10, "m"))
 
+
+
+def lookup_with(citations, venue=""):
+    return lambda _id: (citations, venue)
+
+
+class BarTests(unittest.TestCase):
+    def paper(self, **kw):
+        return Candidate("arxiv:2611.00001", "P", "https://arxiv.org/abs/2611.00001", "paper", "s", "2026-11-01", "arXiv", **kw)
+
+    def test_venue_from_the_comment_or_journal_ref(self):
+        self.assertEqual(venue_from_arxiv("", "Accepted at NeurIPS 2026. 24 pages, 9 figures"), "Accepted at NeurIPS 2026")
+        self.assertEqual(venue_from_arxiv("", "Technical report; to appear in POPL 2027; 30 pages"), "to appear in POPL 2027")
+        self.assertEqual(venue_from_arxiv("OOPSLA 2025", "x"), "OOPSLA 2025")
+        self.assertEqual(venue_from_arxiv("", "Under review, 14 pages"), "")
+        self.assertEqual(venue_from_arxiv("", ""), "")
+
+    def test_assess_tiers(self):
+        cand = self.paper(comment="Accepted at CPP 2027")
+        assess(cand, lookup_with(0))
+        self.assertEqual((cand.tier, cand.venue), ("eligible", "Accepted at CPP 2027"))
+        cand = self.paper()
+        assess(cand, lookup_with(2))
+        self.assertEqual(cand.tier, "watch")
+        cand = self.paper()
+        assess(cand, lookup_with(25))
+        self.assertEqual(cand.tier, "eligible")
+        cand = self.paper()
+        assess(cand, lookup_with(0, "Proceedings of the ACM on Programming Languages"))
+        self.assertEqual(cand.tier, "eligible")
+        cand = self.paper()
+        assess(cand, lookup_with(None))  # OpenAlex unreachable or unknown
+        self.assertEqual(cand.tier, "watch")
+
+    def test_age_months(self):
+        now = datetime(2026, 12, 18, tzinfo=timezone.utc)
+        self.assertEqual(age_months("arxiv:2611.21084", now), 1)
+        self.assertEqual(age_months("arxiv:2506.00001", now), 18)
+        self.assertEqual(age_months("github:a/b", now), 0)
+
+    def test_watch_ids(self):
+        now = datetime(2026, 12, 18, tzinfo=timezone.utc)
+        texts = [
+            "- [A](https://arxiv.org/abs/2611.00001) <!-- watch arxiv:2611.00001 -->\n"
+            "<!-- watch arxiv:2611.00002 --> <!--watch arxiv:2611.00003-->\n<!-- watch arxiv:2401.00004 -->",
+            "<!-- eligible arxiv:2611.00002 -->",
+        ]
+        self.assertEqual(watch_ids(texts, {"arxiv:2611.00003"}, now), ["arxiv:2611.00001"])
+
+    def test_recheck_returns_only_papers_that_now_qualify(self):
+        from unittest import mock
+        import scout
+        feed = ARXIV.replace("2610.01234v2", "2611.00001v1").replace("A  Verified", "A Verified")
+        with mock.patch.object(scout, "fetch", return_value=feed.encode()):
+            promoted = recheck(["arxiv:2611.00001"], sleep=lambda _s: None, lookup=lookup_with(0))
+        self.assertEqual([c.id for c in promoted], ["arxiv:2611.00001"])  # the comment says accepted
+        plain = feed.replace("Accepted at CPP 2027", "Under review").replace("Proc. ACM 1 (2026)", "")
+        with mock.patch.object(scout, "fetch", return_value=plain.encode()):
+            self.assertEqual(recheck(["arxiv:2611.00001"], sleep=lambda _s: None, lookup=lookup_with(3)), [])
+
+    def test_render_watchlist_and_promoted(self):
+        watch = self.paper(verdict=True, reason="in scope", tier="watch")
+        ok = Candidate("arxiv:2611.00002", "Listed", "https://arxiv.org/abs/2611.00002", "paper", "s", "2026-11-02",
+                       "arXiv", True, "in scope", venue="NeurIPS 2026", tier="eligible")
+        promoted = Candidate("arxiv:2601.00003", "Later", "https://arxiv.org/abs/2601.00003", "paper", "s", "2026-01-02",
+                             "arXiv", venue="CPP 2027", tier="eligible")
+        out = render([watch, ok], True, 0, 10, "m", [promoted])
+        self.assertIn("### Now eligible", out)
+        self.assertIn("<!-- eligible arxiv:2601.00003 -->", out)
+        self.assertIn("Venue: NeurIPS 2026.", out)
+        details = out[out.index("<details>"):]
+        self.assertIn("<!-- watch arxiv:2611.00001 -->", details)
+        self.assertNotIn("Listed", details)
+        self.assertIn("Watchlist: 1 preprints below the bar", details)
+        self.assertNotIn("<details>", render([ok], True, 0, 10, "m"))
+
+    def test_issue_title(self):
+        self.assertEqual(issue_title(3, 0, "2026-12-21"), "Scout: 3 candidates (2026-12-21)")
+        self.assertEqual(issue_title(0, 4, "2026-12-21"), "Scout: 4 on the watchlist (2026-12-21)")
+        self.assertEqual(issue_title(2, 4, "2026-12-21"), "Scout: 2 candidates, 4 on the watchlist (2026-12-21)")
 
 
 class ChatFallbackTests(unittest.TestCase):
