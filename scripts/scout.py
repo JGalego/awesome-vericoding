@@ -357,6 +357,9 @@ ACCEPTED = re.compile(
     r"\b(accepted (?:at|to|by|for|in)|to appear (?:in|at)|published (?:in|at)|appears in|in proceedings of|camera[- ]ready)\b",
     re.I,
 )
+# Venues that name a workshop or a side event. They still count as a venue, since only a
+# person can decide whether a given workshop is recognized, but the report asks for a check.
+WORKSHOP = re.compile(r"\bworkshops?\b|co-?located|in conjunction with|\bposter\b|extended abstract", re.I)
 WATCH_MARK = re.compile(r"<!--\s*watch\s+(arxiv:\d{4}\.\d{4,5})\s*-->")
 DONE_MARK = re.compile(r"<!--\s*eligible\s+(arxiv:\d{4}\.\d{4,5})\s*-->")
 
@@ -369,6 +372,17 @@ def venue_from_arxiv(journal_ref: str, comment: str) -> str:
     if match:
         return re.split(r"\.\s|;|\n", " ".join(comment[match.start():].split()))[0].rstrip(" .,")[:100]
     return ""
+
+
+def needs_venue_check(venue: str) -> bool:
+    return bool(WORKSHOP.search(venue))
+
+
+def venue_note(venue: str) -> str:
+    note = f"Venue: {venue}."
+    if needs_venue_check(venue):
+        note += " **Check the venue:** it looks like a workshop or side event, which may not count as recognized."
+    return note
 
 
 def openalex_lookup(arxiv_id: str) -> tuple[Optional[int], str]:
@@ -538,7 +552,7 @@ def note_for(cand: Candidate) -> str:
     bits = []
     if cand.kind == "paper" and cand.tier == "eligible":
         if cand.venue:
-            bits.append(f"Venue: {cand.venue}.")
+            bits.append(venue_note(cand.venue))
         elif cand.citations:
             bits.append(f"{cand.citations} citations.")
     if cand.verdict and cand.reason:
@@ -577,8 +591,8 @@ def render(cands: list[Candidate], filtered: bool, dropped: int, days: int, mode
             "",
         ]
         for cand in sorted(promoted, key=lambda c: c.date, reverse=True):
-            detail = f"venue: {cand.venue}" if cand.venue else f"{cand.citations} citations"
-            lines.append(f"- [{cand.title}]({cand.url}) - {cand.source}, {cand.date}. Now eligible, {detail}. "
+            detail = venue_note(cand.venue) if cand.venue else f"{cand.citations} citations."
+            lines.append(f"- [{cand.title}]({cand.url}) - {cand.source}, {cand.date}. Now eligible. {detail} "
                          f"<!-- eligible {cand.id} -->")
         lines.append("")
     for kind, heading in (("paper", "Papers"), ("repo", "Repositories"), ("post", "Posts")):

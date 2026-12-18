@@ -9,6 +9,7 @@ from scout import (
     age_months,
     assess,
     issue_title,
+    needs_venue_check,
     known_keys,
     normalize,
     parse_arxiv,
@@ -193,6 +194,20 @@ class BarTests(unittest.TestCase):
         self.assertNotIn("Listed", details)
         self.assertIn("Watchlist: 1 preprints below the bar", details)
         self.assertNotIn("<details>", render([ok], True, 0, 10, "m"))
+
+    def test_workshop_venues_are_flagged_for_review(self):
+        for venue in ("Accepted at LLM4Code 2027 (co-located with ICSE 2027)", "FMAS Workshop 2026",
+                      "to appear in the Poster Track", "Proceedings in conjunction with CAV"):
+            self.assertTrue(needs_venue_check(venue), venue)
+        for venue in ("Accepted at NeurIPS 2026", "OOPSLA 2025", "Proceedings of the ACM on Programming Languages"):
+            self.assertFalse(needs_venue_check(venue), venue)
+        flagged = Candidate("arxiv:2612.29125", "W", "https://arxiv.org/abs/2612.29125", "paper", "s", "2026-12-17",
+                            "arXiv", venue="Accepted at LLM4Code 2027 (co-located with ICSE 2027)", tier="eligible")
+        plain = Candidate("arxiv:2611.00002", "N", "https://arxiv.org/abs/2611.00002", "paper", "s", "2026-11-02",
+                          "arXiv", venue="NeurIPS 2026", tier="eligible")
+        out = render([flagged, plain], True, 0, 10, "m", [flagged])
+        self.assertEqual(out.count("Check the venue"), 2)  # once under Papers, once under Now eligible
+        self.assertEqual(sum("Check the venue" in line and "NeurIPS" in line for line in out.splitlines()), 0)
 
     def test_issue_title(self):
         self.assertEqual(issue_title(3, 0, "2026-12-21"), "Scout: 3 candidates (2026-12-21)")
