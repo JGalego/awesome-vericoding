@@ -34,6 +34,8 @@ Out of scope:
 | Organization      | Verified software or AI vericoding is a primary focus, with a public description of the work.                                                                                 |
 | Company           | Verified software or AI vericoding is the main product or research focus, backed by a public tool, model, paper, or repository, not only a landing page.                      |
 
+Workshop papers count as peer-reviewed only when they appear in the workshop's archival proceedings. Say in your pull request which workshop it is and link the proceedings or the accepted-papers page. A non-archival paper, a poster, an extended abstract, or a bare "accepted at" with nothing to confirm it is treated as a preprint. Scout flags workshop and co-located venues so a maintainer can check.
+
 Subsections are shortlists. Aim for at most 15 entries in a flat subsection and at most 10 in each language group of a nested one, such as Proof and Annotation Synthesis. Cheat sheets are exempt because they cover every language. When your target is full, say which entry yours should replace and why, or why it is worth the extra place. Maintainers prune for quality, not to hit a number: archived, superseded, or never-published entries go first.
 
 ## Entry Format
