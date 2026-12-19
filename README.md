@@ -550,6 +550,7 @@ flowchart LR
 - [PyPantograph](https://github.com/stanford-centaur/PyPantograph) - Machine-to-machine interface to Lean 4 for proof search, data extraction, and agents ([TACAS 2025 paper](https://arxiv.org/abs/2410.16429)).
 - [rocq-mcp](https://github.com/LLM4Rocq/rocq-mcp) - MCP server for the Rocq prover, used to prove 10 of 12 Putnam 2025 problems ([report](https://arxiv.org/abs/2603.20405)).
 - [Tactician](https://coq-tactician.github.io) - Learns tactics from your Rocq proofs as you write them and suggests or completes new ones.
+- [TheoremOS](https://github.com/HuggingMath/theorem-os-harness) - Gives Lean 4 agents compiler diagnostics and rechecks proofs against the original declarations, matching the submitted commit and source digest.
 
 ### 🏢 Organizations
 
