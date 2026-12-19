@@ -208,6 +208,7 @@ To try AI vericoding:
 - [Alt-Ergo](https://alt-ergo.ocamlpro.com) - SMT solver tuned for proof obligations from program verifiers such as Why3 and Frama-C.
 - [Bitwuzla](https://bitwuzla.github.io) - SMT solver for bit-vectors, floating point, arrays, and uninterpreted functions.
 - [Boogie](https://github.com/boogie-org/boogie) - Intermediate verification language and verifier that Dafny and other front ends compile to ([FMCO 2005 paper](https://doi.org/10.1007/11804192_17)).
+- [con-leche](https://github.com/leanprover/con-leche) - External Lean 4 checker with a Lean proof that its checking algorithm accepts no proof of False, written by Claude under expert supervision ([announcement](https://leodemoura.github.io/blog/2026-10-15-lean-now-ships-with-verified-kernels/), [Rust port](https://github.com/leanprover/con-ron)).
 - [CoqHammer](https://github.com/lukaszcz/coqhammer) - Hammer for Rocq that combines premise selection, external provers, and proof reconstruction.
 - [cvc5](https://cvc5.github.io) - Open-source SMT solver with broad theory support and proof production ([TACAS 2022 paper](https://doi.org/10.1007/978-3-030-99524-9_24)).
 - [Gillian](https://github.com/GillianPlatform/Gillian) - Multi-language platform for separation-logic verification and symbolic execution, with front ends for C and JavaScript ([PLDI 2020 paper](https://doi.org/10.1145/3385412.3386014)).
