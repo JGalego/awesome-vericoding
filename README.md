@@ -576,16 +576,16 @@ flowchart LR
 
 > *Search for these escape hatches before you trust a ✅*
 
-| Verifier | Escape hatches to search for                                                                 | How to audit                                                                 |
-| -------- | -------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| Dafny    | `assume`, `{:axiom}`, `{:verify false}`, bodiless `{:extern}` declarations                   | `dafny verify --warn-contradictory-assumptions --warn-redundant-assumptions` |
-| Verus    | `assume(...)`, `#[verifier::external_body]`                                                  | Search for both and review every trusted function specification              |
-| Lean 4   | `sorry`, `axiom`, `native_decide`, `@[implemented_by]`, `@[extern]`                          | `#print axioms theorem_name` lists every axiom a theorem depends on          |
-| Rocq     | `Admitted`, `admit`, `Axiom`, `Parameter`                                                    | `Print Assumptions theorem_name`                                             |
-| Isabelle | `sorry`, `axiomatization`                                                                    | `thm_oracles theorem_name` shows skipped proofs                              |
-| F*       | `admit ()`, `assume`, `--admit_smt_queries true`, `--lax`                                    | Search sources and build flags                                               |
-| SPARK    | `pragma Assume`, `SPARK_Mode (Off)` or `SPARK_Mode => Off`, `pragma Annotate` justifications | Review the GNATprove summary for assumed and justified checks                |
-| Kani     | `kani::assume`, function stubs, low unwinding bounds                                         | Remember that the proof only covers the bounds you set                       |
+| Verifier | Escape hatches to search for                                                                 | How to audit                                                                                                                                            |
+| -------- | -------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Dafny    | `assume`, `{:axiom}`, `{:verify false}`, bodiless `{:extern}` declarations                   | `dafny verify --warn-contradictory-assumptions --warn-redundant-assumptions`                                                                            |
+| Verus    | `assume(...)`, `#[verifier::external_body]`                                                  | Search for both and review every trusted function specification                                                                                         |
+| Lean 4   | `sorry`, `axiom`, `native_decide`, `@[implemented_by]`, `@[extern]`                          | `#print axioms theorem_name`, then `lake check --paranoid` or `lake comparator` ([guide](https://lean-lang.org/doc/reference/latest/ValidatingProofs/)) |
+| Rocq     | `Admitted`, `admit`, `Axiom`, `Parameter`                                                    | `Print Assumptions theorem_name`                                                                                                                        |
+| Isabelle | `sorry`, `axiomatization`                                                                    | `thm_oracles theorem_name` shows skipped proofs                                                                                                         |
+| F*       | `admit ()`, `assume`, `--admit_smt_queries true`, `--lax`                                    | Search sources and build flags                                                                                                                          |
+| SPARK    | `pragma Assume`, `SPARK_Mode (Off)` or `SPARK_Mode => Off`, `pragma Annotate` justifications | Review the GNATprove summary for assumed and justified checks                                                                                           |
+| Kani     | `kani::assume`, function stubs, low unwinding bounds                                         | Remember that the proof only covers the bounds you set                                                                                                  |
 
 ## 📅 Milestones
 
