@@ -26,14 +26,16 @@ jobs:
         with:
           node-version: 22
       # The site's search filters read data/list.json, the README's sorry
-      # badge reads badges/sorry.json, and new.html and feed.xml list recent
-      # entries. All are built from the README, its history and the primers
+      # badge reads badges/sorry.json, new.html and feed.xml list recent
+      # entries, and llms.txt and llms-full.txt are the list for language
+      # models. All are built from the README, its history and the primers
       # here rather than committed.
-      - name: Build the list data, the sorry badge and What's New
+      - name: Build the list data, the sorry badge, What's New and llms.txt
         run: |
           python3 scripts/build_data.py --out data/list.json
           node scripts/hatches.mjs primers --data data/list.json --badge badges/sorry.json --no-fail
           python3 scripts/whats_new.py --page new.html --feed feed.xml
+          python3 scripts/llms_txt.py --index llms.txt --full llms-full.txt
       - uses: actions/configure-pages@v5
       - uses: actions/jekyll-build-pages@v1
       - uses: actions/upload-pages-artifact@v3

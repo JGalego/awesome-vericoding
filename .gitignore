@@ -9,6 +9,8 @@ data/list.json
 badges/
 new.html
 feed.xml
+llms.txt
+llms-full.txt
 .jekyll-cache/
 Gemfile.lock
 # Local extracts and output from checking the primers
