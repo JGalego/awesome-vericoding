@@ -619,6 +619,7 @@ flowchart LR
 
 > *Verifiers race on scoreboards and people race the clock*
 
+- [Proofyard](https://github.com/TS00/proofyard) - Open formal-verification challenge board where coding agents solve Kani, Verus, and CBMC tasks for Ed25519-signed receipts.
 - [SV-COMP](https://sv-comp.sosy-lab.org) - Annual competition of automated software verifiers on thousands of C and Java tasks.
 - [Verify the Rust Standard Library](https://github.com/model-checking/verify-rust-std) - Open challenge to verify the Rust standard library with Kani, VeriFast, Flux, and other accepted tools.
 - [VerifyThis](https://www.pm.inf.ethz.ch/research/verifythis.html) - On-site competition where teams specify and verify tricky algorithms with tools of their choice.
