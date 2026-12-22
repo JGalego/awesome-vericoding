@@ -187,6 +187,8 @@ To try AI vericoding:
   - [Verus](https://github.com/verus-lang/verus) ⭐ - SMT-based verifier for Rust, including low-level systems code, built on linear ghost types ([OOPSLA 2023 paper](https://doi.org/10.1145/3586037), [SOSP 2024 paper](https://doi.org/10.1145/3694715.3695952)).
 - Scala
   - [Stainless](https://epfl-lara.github.io/stainless/) - Verification framework for a functional subset of Scala.
+- Zig
+  - [Zean](https://github.com/okcontract/zean) - Translates Zig's analyzed intermediate representation (AIR) into executable Lean models and generates memory proof obligations with Lean's `Std.WP` and `vcgen`.
 
 ### 🧮 Proof Assistants
 
