@@ -29,6 +29,7 @@ include:
   - code-of-conduct.md
 exclude:
   - scripts
+  - playground
   - lychee.toml
   - CITATION.cff
   - .pre-commit-config.yaml

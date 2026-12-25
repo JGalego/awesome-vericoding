@@ -1,0 +1,67 @@
+:root {
+  --page: #ffffff; --panel: #f6f8fa; --text: #1f2328; --muted: #59636e; --line: #d1d9e0;
+  --accent: #0969da; --good: #1a7f37; --bad: #cf222e; --warn: #9a6700;
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #0d1117; --panel: #151b23; --text: #e6edf3; --muted: #9198a1; --line: #3d444d;
+    --accent: #4493f8; --good: #3fb950; --bad: #f85149; --warn: #d29922;
+  }
+  /* CodeMirror's default highlighting is for light pages. */
+  .cm-content { caret-color: var(--text); }
+  .cm-editor .cm-cursor { border-left-color: var(--text); }
+  .cm-editor .cm-content span { filter: brightness(1.7) saturate(0.85); }
+  .cm-editor .cm-gutters { background: var(--panel); color: var(--muted); border-color: var(--line); }
+  .cm-editor .cm-activeLine, .cm-editor .cm-activeLineGutter { background: #ffffff0d; }
+  .cm-editor .cm-tooltip { background: var(--panel); border-color: var(--line); }
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body {
+  display: flex; flex-direction: column; height: 100dvh; overflow: hidden;
+  background: var(--page); color: var(--text);
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+header {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 8px 12px; border-bottom: 1px solid var(--line); background: var(--panel);
+}
+h1 { margin: 0; font-size: 15px; font-weight: 600; }
+h1 a { color: var(--accent); text-decoration: none; }
+h1 span { color: var(--muted); font-weight: 400; }
+.actions { display: flex; gap: 8px; margin-left: auto; min-width: 0; max-width: 100%; }
+#examples { flex: 1 1 auto; min-width: 0; max-width: 16em; }
+@media (max-width: 600px) { .actions { width: 100%; } #examples { max-width: none; } }
+button, select {
+  font: inherit; font-size: 14px; min-height: 40px; padding: 0 14px;
+  border: 1px solid var(--line); border-radius: 8px; background: var(--page); color: var(--text); cursor: pointer;
+}
+#verify { min-width: 92px; background: var(--good); border-color: var(--good); color: #fff; font-weight: 600; }
+#verify.stop { background: var(--bad); border-color: var(--bad); }
+main { flex: 1; min-height: 0; display: grid; grid-template: minmax(0, 3fr) minmax(0, 2fr) / minmax(0, 1fr); }
+@media (min-width: 900px) {
+  main { grid-template: minmax(0, 1fr) / minmax(0, 3fr) minmax(0, 2fr); }
+  #results { border-left: 1px solid var(--line); border-top: 0; }
+}
+#editor { min-height: 0; overflow: hidden; }
+.cm-editor { height: 100%; font-size: 14px; }
+.cm-editor .cm-scroller { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; overflow: auto; }
+/* Below 16px, iOS zooms the page when the editor gets focus. */
+@media (pointer: coarse) { .cm-editor { font-size: 16px; } select { font-size: 16px; } }
+#results { min-height: 0; overflow: auto; padding: 12px; border-top: 1px solid var(--line); background: var(--panel); }
+#status { margin: 0 0 8px; font-weight: 600; }
+[data-state="verified"] #status { color: var(--good); }
+[data-state="failed"] #status, [data-state="crashed"] #status { color: var(--bad); }
+[data-state="busy"] #status { color: var(--muted); }
+#diagnostics { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 6px; }
+#diagnostics button { width: 100%; text-align: left; padding: 8px 10px; border-left: 4px solid var(--accent); }
+#diagnostics button.error { border-left-color: var(--bad); }
+#diagnostics button.warning { border-left-color: var(--warn); }
+summary { cursor: pointer; color: var(--muted); min-height: 32px; }
+pre { margin: 8px 0 0; font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
+footer {
+  display: flex; flex-wrap: wrap; gap: 4px 12px; padding: 6px 12px; font-size: 12px;
+  color: var(--muted); border-top: 1px solid var(--line);
+}
+footer a { color: var(--accent); margin-left: auto; }

@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+  <meta name="color-scheme" content="light dark">
+  <meta name="description" content="Write and verify Dafny in your browser. Nothing to install, and your code stays on your device.">
+  <title>Dafny playground · Awesome Vericoding</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="coi-serviceworker.js"></script>
+</head>
+<body>
+  <header>
+    <h1><a href="../../">Awesome Vericoding</a> <span>Dafny playground</span></h1>
+    <div class="actions">
+      <select id="examples" aria-label="Load an example"><option value="">Examples</option></select>
+      <button id="share" type="button">Share</button>
+      <button id="verify" type="button">Verify</button>
+    </div>
+  </header>
+  <main>
+    <section id="editor" aria-label="Editor"></section>
+    <section id="results" data-state="idle" aria-label="Results">
+      <p id="status" role="status">Press Verify to check this program.</p>
+      <ul id="diagnostics"></ul>
+      <details id="raw" hidden><summary>Full output</summary><pre id="output"></pre></details>
+    </section>
+  </main>
+  <footer>
+    <span id="engine">Starting…</span>
+    <span>Dafny 4.11.0 · Z3 4.12.1 · runs on your device · experimental</span>
+    <a href="notices.txt">Licences</a>
+  </footer>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

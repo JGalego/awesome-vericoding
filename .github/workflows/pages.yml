@@ -25,6 +25,19 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 22
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      # The Dafny playground is Dafny compiled to WebAssembly. Before it is
+      # published, its verdicts must match native Dafny's on the test programs.
+      - name: Build and check the Dafny playground
+        run: |
+          cd playground/dafny
+          npm ci
+          node --test test/result.test.mjs
+          node build.mjs "$RUNNER_TEMP/play/dafny"
+          PRIMER_CACHE="$RUNNER_TEMP/primers" bash ../../scripts/primers/dafny.sh test/programs/insertion_sort.dfy
+          node test/compare.mjs engine/bin/playground "$RUNNER_TEMP/primers/dafny/dafny-4.11.0/dafny"
       # The site's search filters read data/list.json, the README's sorry
       # badge reads badges/sorry.json, new.html and feed.xml list recent
       # entries, and llms.txt and llms-full.txt are the list for language
@@ -38,6 +51,11 @@ jobs:
           python3 scripts/llms_txt.py --index llms.txt --full llms-full.txt
       - uses: actions/configure-pages@v5
       - uses: actions/jekyll-build-pages@v1
+      # Added after Jekyll, which would skip the _framework folder.
+      - name: Add the playground to the site
+        run: |
+          sudo chown -R "$USER" _site
+          cp -r "$RUNNER_TEMP/play" _site/play
       - uses: actions/upload-pages-artifact@v3
 
   deploy:

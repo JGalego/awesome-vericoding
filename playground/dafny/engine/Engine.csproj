@@ -1,0 +1,35 @@
+<Project Sdk="Microsoft.NET.Sdk.WebAssembly">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <RuntimeIdentifier>browser-wasm</RuntimeIdentifier>
+    <OutputType>Exe</OutputType>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <!-- Dafny and Boogie rely on reflection, which trimming breaks. -->
+    <PublishTrimmed>false</PublishTrimmed>
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Keep in step with VERSION in scripts/primers/dafny.sh. -->
+    <PackageReference Include="DafnyDriver" Version="4.11.0" />
+    <PackageReference Include="DafnyCore" Version="4.11.0" GeneratePathProperty="true" />
+    <!-- Dafny's axioms, which the native release keeps beside its binaries. -->
+    <EmbeddedResource Include="$(PkgDafnyCore)/content/DafnyPrelude.bpl" LogicalName="DafnyPrelude.bpl" />
+  </ItemGroup>
+  <!-- Swap in copies of these two assemblies that start no threads (see ../patch). -->
+  <Target Name="RemoveThreads" AfterTargets="ResolvePackageAssets">
+    <ItemGroup>
+      <NeedsPatch Include="@(RuntimeCopyLocalItems)"
+                  Condition="'%(Filename)%(Extension)' == 'DafnyCore.dll' Or '%(Filename)%(Extension)' == 'Boogie.ExecutionEngine.dll'" />
+    </ItemGroup>
+    <PropertyGroup>
+      <PatchedDirectory>$(MSBuildProjectDirectory)/$(IntermediateOutputPath)patched/</PatchedDirectory>
+    </PropertyGroup>
+    <Exec Command="dotnet run --project &quot;$(MSBuildProjectDirectory)/../patch&quot; -- &quot;$(PatchedDirectory)&quot; @(NeedsPatch->'&quot;%(FullPath)&quot;', ' ')" />
+    <ItemGroup>
+      <RuntimeCopyLocalItems Remove="@(NeedsPatch)" />
+      <RuntimeCopyLocalItems Include="@(NeedsPatch->'$(PatchedDirectory)%(Filename)%(Extension)')" />
+    </ItemGroup>
+  </Target>
+</Project>

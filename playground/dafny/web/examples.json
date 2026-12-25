@@ -1,0 +1,7 @@
+[
+  { "id": "primer", "name": "Learn Dafny in Y Minutes", "file": "../../primers/dafny.md" },
+  { "id": "failing", "name": "A proof that fails", "file": "test/programs/postcondition_fails.dfy" },
+  { "id": "invariant", "name": "A missing invariant", "file": "test/programs/loop_invariant_fails.dfy" },
+  { "id": "sort", "name": "Insertion sort", "file": "test/programs/insertion_sort.dfy" },
+  { "id": "lemmas", "name": "Lemmas by induction", "file": "test/programs/lemma_induction.dfy" }
+]
